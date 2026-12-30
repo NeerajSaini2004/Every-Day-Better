@@ -449,24 +449,33 @@ export default function Grammar() {
   const [category, setCategory] = useState('all');
   const [categories, setCategories] = useState(['all']);
   const [tab, setTab] = useState('rules');
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const load = async () => {
+      setLoading(true);
+      setFailed(false);
       try {
         const params = {};
         if (difficulty !== 'all') params.difficulty = difficulty;
         if (category !== 'all') params.category = category;
-        const res = await api.get('/grammar', { params });
+        const res = await api.get('/grammar', { params, timeout: 12000 });
+        if (!active) return;
         setRules(res.data || []);
         setCategories(getCategories(res.data));
       } catch {
+        if (!active) return;
+        setFailed(true);
         setRules([]);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     load();
-  }, [difficulty, category]);
+    return () => { active = false; };
+  }, [difficulty, category, attempt]);
 
   const filtered = rules.filter((rule) => {
     const s = search.toLowerCase();
@@ -489,7 +498,7 @@ export default function Grammar() {
           <BookOpen size={22} /> Grammar Master 📖
         </h1>
         <p className="text-gray-400 text-xs sm:text-sm mt-1">
-          {rules.length} rules · Learn, read examples, and practice with quizzes
+          {!failed && `${rules.length} rules · `}Learn, read examples, and practice with quizzes
         </p>
       </div>
 
@@ -516,7 +525,13 @@ export default function Grammar() {
       </div>
 
       {/* ── Rules Tab ── */}
-      {tab === 'rules' && (
+      {failed && tab !== 'checker' && (
+        <div role="alert" className="glass-card text-center space-y-4">
+          <p>Couldn’t load grammar rules. Check your connection and try again.</p>
+          <button className="btn-primary" onClick={() => setAttempt(n => n + 1)}>Retry</button>
+        </div>
+      )}
+      {!failed && tab === 'rules' && (
         <div className="space-y-4">
           {/* Search */}
           <div className="relative">
@@ -577,7 +592,7 @@ export default function Grammar() {
       )}
 
       {/* ── Quiz Tab ── */}
-      {tab === 'quiz' && (
+      {!failed && tab === 'quiz' && (
         <div className="space-y-4">
           <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl px-4 py-3 text-xs text-purple-300">
             ⚡ <strong>Quiz Mode</strong> — Test yourself on {rules.length} grammar rules. Each question is generated from the actual rule content.

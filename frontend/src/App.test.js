@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
 
+jest.mock('./utils/api', () => ({
+  get: async () => ({ data: [] }),
+}));
+
 test('renders the landing page', () => {
   render(<App />);
 

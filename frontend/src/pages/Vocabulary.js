@@ -1,3 +1,4 @@
+import { hindiMeanings } from '../data/hindiMeanings';
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../utils/api';
 import { getDictionaryEntry } from '../utils/dictionary';
@@ -22,33 +23,22 @@ function ApiWordCard({ word, data, loading, error }) {
   const playAudio = () => {
     if (audioUrl) {
       new Audio(audioUrl).play();
-    } else {
+    } else if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
       const u = new SpeechSynthesisUtterance(word);
       u.lang = 'en-US';
       window.speechSynthesis.speak(u);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="bg-gray-900 border border-white/10 rounded-2xl p-4 flex items-center gap-3 animate-pulse">
-        <div className="w-10 h-10 rounded-xl bg-white/5" />
-        <div className="flex-1 space-y-2">
-          <div className="h-4 bg-white/5 rounded w-24" />
-          <div className="h-3 bg-white/5 rounded w-40" />
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !data) {
+  if (loading || error || !data) {
     return (
       <div className="bg-gray-900 border border-white/10 rounded-2xl p-4 flex items-center justify-between">
         <div>
           <p className="font-bold text-white capitalize">{word}</p>
-          <p className="text-xs text-gray-500 mt-0.5">Definition not available</p>
+          <p lang="hi" className="text-sm text-blue-200 mt-1">{hindiMeanings[word]}</p>
+          <p className="text-xs text-gray-400 mt-1">{loading ? 'Loading English definition…' : 'English definition unavailable'}</p>
         </div>
-        <button onClick={playAudio} className="p-2 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition">
+        <button aria-label={`Listen to ${word}`} disabled={!audioUrl && !window.speechSynthesis} onClick={playAudio} className="p-2 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition">
           <Volume2 size={14} />
         </button>
       </div>
@@ -59,7 +49,7 @@ function ApiWordCard({ word, data, loading, error }) {
     <div className="bg-gray-900 border border-white/10 rounded-2xl overflow-hidden transition-all">
       <div className="flex items-start gap-3 p-4">
         <button
-          onClick={playAudio}
+          aria-label={`Listen to ${word}`} disabled={!audioUrl && !window.speechSynthesis} onClick={playAudio}
           className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 flex items-center justify-center shrink-0 transition"
         >
           <Volume2 size={16} />
@@ -74,6 +64,7 @@ function ApiWordCard({ word, data, loading, error }) {
               </span>
             )}
           </div>
+          <p lang="hi" className="text-sm text-blue-200 mt-1">{hindiMeanings[word]}</p>
           {firstDef && (
             <p className="text-sm text-gray-300 mt-1">{firstDef.definition}</p>
           )}
@@ -134,7 +125,7 @@ export default function Vocabulary() {
   const [dictError, setDictError] = useState('');
 
   // Current day based on user progress
-  const currentDay = Math.min((user?.completedDays?.length || 0) + 1, 60);
+  const currentDay = Array.from({ length: 60 }, (_, i) => i + 1).find(day => !user?.completedDays?.includes(day)) ?? 60;
 
   // Fetch API words for current day
   const fetchApiWords = useCallback(async (dayNum) => {
@@ -259,7 +250,7 @@ export default function Vocabulary() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-green-400 font-semibold bg-green-500/10 border border-green-500/20 px-3 py-1.5 rounded-full inline-flex items-center gap-1">
-                <Zap size={11} /> Live from Free Dictionary API
+                <Zap size={11} /> Hindi + English
               </p>
             </div>
             <p className="text-xs text-gray-500">5 words for Day {currentDay}</p>

@@ -1,3 +1,4 @@
+import { PHASES, phaseOf } from '../utils/course';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
@@ -9,7 +10,6 @@ import { Search, Bell, ChevronDown, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { isUnlocked, getLevelName } from '../utils/constants';
 
-const WEEK_THEMES = ['Foundations', 'Daily Life', 'Communication', 'Work & Career', 'Advanced Skills', 'Fluency', 'Mastery', 'Champion', 'Final Push'];
 
 const STREAK_MESSAGES = ['Start your streak! 🌱', 'Keep it up! 🔥', '3 days strong! 💪', 'One week! ⚡', 'On fire! 🚀', 'Unstoppable! 👑'];
 
@@ -21,7 +21,7 @@ export default function Dashboard() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const [collapsedWeeks, setCollapsedWeeks] = useState({});
+  const [collapsedPhases, setCollapsedPhases] = useState({});
 
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
@@ -32,12 +32,12 @@ export default function Dashboard() {
       setAllProgress(progressRes.data || []);
       const completedDays = (progressRes.data || []).filter((p) => p.isCompleted).map((p) => p.dayNumber);
       const autoCollapsed = {};
-      const weekNums = [...new Set((daysRes.data || []).map((d) => d.weekNumber))];
-      weekNums.forEach((w) => {
-        const weekDayNums = (daysRes.data || []).filter((d) => d.weekNumber === w).map((d) => d.dayNumber);
-        if (weekDayNums.every((n) => completedDays.includes(n))) autoCollapsed[w] = true;
+      const phaseNums = [...new Set((daysRes.data || []).map((d) => phaseOf(d.dayNumber)))];
+      phaseNums.forEach((w) => {
+        const phaseDayNums = (daysRes.data || []).filter((d) => phaseOf(d.dayNumber) === w).map((d) => d.dayNumber);
+        if (phaseDayNums.every((n) => completedDays.includes(n))) autoCollapsed[w] = true;
       });
-      setCollapsedWeeks(autoCollapsed);
+      setCollapsedPhases(autoCollapsed);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load your challenge data. Please check your connection and retry.');
     } finally {
@@ -62,14 +62,14 @@ export default function Dashboard() {
     const matchSearch =
       d.title.toLowerCase().includes(search.toLowerCase()) ||
       `day ${d.dayNumber}`.includes(search.toLowerCase()) ||
-      (WEEK_THEMES[d.weekNumber - 1] || '').toLowerCase().includes(search.toLowerCase());
+      (PHASES[phaseOf(d.dayNumber) - 1] || '').toLowerCase().includes(search.toLowerCase());
     if (filter === 'completed') return matchSearch && (user?.completedDays || []).includes(d.dayNumber);
     if (filter === 'inprogress') return matchSearch && !((user?.completedDays || []).includes(d.dayNumber)) && unlocked(d.dayNumber);
     if (filter === 'locked') return matchSearch && !unlocked(d.dayNumber);
     return matchSearch;
   });
 
-  const weeks = [...new Set(days.map((d) => d.weekNumber))].sort((a, b) => a - b);
+  const phases = [...new Set(days.map((d) => phaseOf(d.dayNumber)))].sort((a, b) => a - b);
 
   if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Spinner size={40} /></div>;
 
@@ -186,7 +186,7 @@ export default function Dashboard() {
             status={`Day ${nextDay.dayNumber} — Up Next`}
             title={nextDay.title}
             subtitle={`+${nextDay.totalXP} XP`}
-            ctaLabel="Start Day"
+            ctaLabel={nextProgress?.completionPercentage ? 'Continue Day' : 'Start Day'}
             ctaHref={`/day/${nextDay.dayNumber}`}
             locked={false}
             completed={false}
@@ -243,37 +243,37 @@ export default function Dashboard() {
           )}
         </div>
       ) : (
-        weeks.map((week) => {
-          const weekDays = days.filter((d) => d.weekNumber === week);
-          const weekDone = weekDays.filter((d) => (user?.completedDays || []).includes(d.dayNumber)).length;
-          const weekPct = Math.round((weekDone / weekDays.length) * 100);
-          const isCollapsed = !!collapsedWeeks[week];
-          const isWeekComplete = weekDone === weekDays.length;
+        phases.map((phase) => {
+          const phaseDays = days.filter((d) => phaseOf(d.dayNumber) === phase);
+          const phaseDone = phaseDays.filter((d) => (user?.completedDays || []).includes(d.dayNumber)).length;
+          const phasePct = Math.round((phaseDone / phaseDays.length) * 100);
+          const isCollapsed = !!collapsedPhases[phase];
+          const isPhaseComplete = phaseDone === phaseDays.length;
 
           return (
-            <div key={week}>
+            <div key={phase}>
               <button
-                onClick={() => setCollapsedWeeks((prev) => ({ ...prev, [week]: !prev[week] }))}
+                onClick={() => setCollapsedPhases((prev) => ({ ...prev, [phase]: !prev[phase] }))}
                 className="flex items-center gap-3 mb-3 w-full text-left group"
               >
                 {isCollapsed ? <ChevronRight size={16} className="text-gray-500" /> : <ChevronDown size={16} className="text-gray-500" />}
-                <h2 className="font-bold text-white">Week {week}</h2>
-                <span className="text-xs text-gray-500 bg-white/5 px-2 py-1 rounded-full">{WEEK_THEMES[week - 1] || 'Advanced'}</span>
+                <h2 className="font-bold text-white shrink-0">Phase {phase}</h2>
+                <span className="text-xs text-gray-300 bg-white/5 px-2 py-1 rounded-full">{PHASES[phase - 1] || 'Advanced'}</span>
                 <div className="flex-1 flex items-center gap-2">
                   <div className="flex-1 bg-white/5 rounded-full h-1.5">
                     <div
-                      className={`h-1.5 rounded-full transition-all duration-500 ${isWeekComplete ? 'bg-green-400' : 'bg-blue-500'}`}
-                      style={{ width: `${weekPct}%` }}
+                      className={`h-1.5 rounded-full transition-all duration-500 ${isPhaseComplete ? 'bg-green-400' : 'bg-blue-500'}`}
+                      style={{ width: `${phasePct}%` }}
                     />
                   </div>
                 </div>
-                <span className={`text-xs px-2 py-1 rounded-full shrink-0 ${isWeekComplete ? 'text-green-400 bg-green-500/10' : 'text-gray-500'}`}>
-                  {isWeekComplete ? '✅ ' : ''}{weekDone}/{weekDays.length}
+                <span className={`text-xs px-2 py-1 rounded-full shrink-0 ${isPhaseComplete ? 'text-green-400 bg-green-500/10' : 'text-gray-500'}`}>
+                  {isPhaseComplete ? '✅ ' : ''}{phaseDone}/{phaseDays.length}
                 </span>
               </button>
               {!isCollapsed && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-2">
-                  {weekDays.map((day) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 mb-2">
+                  {phaseDays.map((day) => (
                     <DayCard key={day._id} day={day} progress={getProgress(day._id)} isUnlocked={unlocked(day.dayNumber)} isCompleted={(user?.completedDays || []).includes(day.dayNumber)} />
                   ))}
                 </div>

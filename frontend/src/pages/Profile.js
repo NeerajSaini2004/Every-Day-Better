@@ -1,3 +1,4 @@
+import { phaseCounts, DAYS_PER_PHASE } from '../utils/course';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
@@ -142,9 +143,9 @@ export default function Profile() {
   const levelProgress = getXPProgress(xp, level);
   const levelStartXP = (level - 1) * 500;
   const xpInLevel = xp - levelStartXP;
-  const completedCount = (user?.completedDays || []).length;
-  // App uses 10 days per week × 6 weeks = 60 days
-  const weeksCompleted = Math.floor(completedCount / 10);
+  const counts = phaseCounts(user?.completedDays);
+  const completedCount = counts.reduce((sum, count) => sum + count, 0);
+  const phasesCompleted = counts.filter(n => n === DAYS_PER_PHASE).length;
   const earnedBadges = user?.badges || [];
   const lockedBadges = Object.keys(BADGES).filter((k) => !earnedBadges.includes(k));
   const gradient = getGradient(user?.name);
@@ -207,7 +208,7 @@ export default function Profile() {
           { label: 'Streak', value: `${user?.streak || 0}🔥`, sub: 'current', color: 'text-orange-400', bg: 'from-orange-900/30 to-orange-900/10', border: 'border-orange-500/20' },
           { label: 'Best Streak', value: user?.longestStreak || 0, sub: 'all time', color: 'text-yellow-400', bg: 'from-yellow-900/30 to-yellow-900/10', border: 'border-yellow-500/20' },
           { label: 'Total XP', value: xp.toLocaleString(), sub: `Lv.${level}`, color: 'text-purple-400', bg: 'from-purple-900/30 to-purple-900/10', border: 'border-purple-500/20' },
-          { label: 'Weeks Done', value: weeksCompleted, sub: 'of 6', color: 'text-green-400', bg: 'from-green-900/30 to-green-900/10', border: 'border-green-500/20' },
+          { label: 'Phases Done', value: phasesCompleted, sub: 'of 6', color: 'text-green-400', bg: 'from-green-900/30 to-green-900/10', border: 'border-green-500/20' },
         ].map(({ label, value, sub, color, bg, border }) => (
           <div key={label} className={`glass-card bg-gradient-to-br ${bg} ${border} text-center p-3`}>
             <p className={`text-xl font-black ${color}`}>{value}</p>
@@ -220,19 +221,19 @@ export default function Profile() {
       {/* Journey Progress */}
       <div className="glass-card space-y-3">
         <h2 className="font-bold text-white text-sm">🗺️ Your Journey</h2>
-        <div className="grid grid-cols-9 gap-1">
-          {Array.from({ length: 9 }, (_, w) => {
-            const weekDone = Math.min(completedCount - w * 7, 7);
-            const pct = Math.max(0, Math.round((weekDone / 7) * 100));
+        <div className="grid grid-cols-6 gap-1">
+          {counts.map((done, w) => {
+            const pct = done / DAYS_PER_PHASE * 100;
             return (
               <div key={w} className="text-center">
                 <div className={`h-12 rounded-lg flex items-end justify-center pb-1 text-[9px] font-bold transition-all
                   ${pct === 100 ? 'bg-green-500/30 text-green-400' : pct > 0 ? 'bg-blue-500/20 text-blue-400' : 'bg-white/5 text-gray-700'}`}
                   style={{ alignItems: 'flex-end' }}
                 >
-                  <div className={`w-full rounded-md transition-all ${pct === 100 ? 'bg-green-500' : 'bg-blue-500/60'}`} style={{ height: `${Math.max(pct, 4)}%` }} />
+                  <div className={`w-full rounded-md transition-all ${pct === 100 ? 'bg-green-500' : 'bg-blue-500/60'}`} style={{ height: `${pct}%` }} />
                 </div>
-                <p className="text-[9px] text-gray-600 mt-1">W{w + 1}</p>
+                <p className="text-xs text-gray-300 mt-1">P{w + 1}</p>
+                <p className="text-xs text-gray-400">{done}/{DAYS_PER_PHASE}</p>
               </div>
             );
           })}

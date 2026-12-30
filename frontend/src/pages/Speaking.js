@@ -1,3 +1,4 @@
+import { compareSentence } from '../utils/shadowing';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Mic, MicOff, Play, Pause, RotateCcw, Volume2, CheckCircle, XCircle, Sparkles, Loader } from 'lucide-react';
 import { useRecorder } from '../hooks/useRecorder';
@@ -14,22 +15,39 @@ function useSpeechRecognition() {
   const [supported] = useState(() => 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
   const recogRef = useRef(null);
 
-  const start = useCallback((onResult) => {
+  useEffect(() => () => {
+    if (recogRef.current) {
+      recogRef.current.onend = null;
+      recogRef.current.onerror = null;
+      recogRef.current.onresult = null;
+      recogRef.current.abort();
+    }
+  }, []);
+
+  const start = useCallback((onResult, onFailure) => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const r = new SR();
     r.lang = 'en-US';
     r.interimResults = false;
+    let received = false;
     r.onresult = (e) => {
       const text = e.results[0][0].transcript;
+      received = true;
       setTranscript(text);
       onResult?.(text);
     };
-    r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
+    const finish = (event) => {
+      if (recogRef.current !== r) return;
+      recogRef.current = null;
+      setListening(false);
+      if (!received) onFailure?.(event?.error);
+    };
+    r.onend = finish;
+    r.onerror = finish;
     recogRef.current = r;
-    r.start();
     setListening(true);
     setTranscript('');
+    try { r.start(); } catch { finish(); }
   }, []);
 
   const stop = useCallback(() => {
@@ -38,11 +56,6 @@ function useSpeechRecognition() {
   }, []);
 
   return { transcript, listening, supported, start, stop, setTranscript };
-}
-
-// Normalize text for comparison
-function normalize(str) {
-  return str.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
 }
 
 export default function Speaking() {
@@ -55,6 +68,15 @@ export default function Speaking() {
   const [shadowPhase, setShadowPhase] = useState('idle');
   const [shadowTranscript, setShadowTranscript] = useState('');
   const [shadowScores, setShadowScores] = useState([]);
+  const [shadowError, setShadowError] = useState('');
+  const utterance = useRef(null);
+  useEffect(() => () => {
+    if (utterance.current) {
+      utterance.current.onend = null;
+      utterance.current.onerror = null;
+      window.speechSynthesis.cancel();
+    }
+  }, []);
   const recorder = useRecorder();
   const timer = useTimer(duration);
   const practiceSr = useSpeechRecognition();
@@ -116,6 +138,7 @@ TIP: [1 actionable improvement tip]`
     };
   };
 
+  const canPlay = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
   const speakSentence = (text) => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-US';
@@ -124,43 +147,46 @@ TIP: [1 actionable improvement tip]`
   };
 
   const handleShadowPlay = () => {
+    setShadowError('');
     setShadowTranscript('');
     setShadowPhase('playing');
     const u = new SpeechSynthesisUtterance(shadowingSentences[shadowIdx].text);
     u.lang = 'en-US';
     u.rate = 0.8;
+    utterance.current = u;
+    u.onerror = () => {
+      utterance.current = null;
+      setShadowPhase('idle');
+      setShadowError('Audio unavailable. Check your speech settings or try another browser.');
+    };
     u.onend = () => {
+      utterance.current = null;
+      if (!shadowSr.supported) {
+        setShadowPhase('idle');
+        return;
+      }
       setShadowPhase('listening');
       shadowSr.start((t) => {
         setShadowTranscript(t);
         setShadowPhase('result');
+      }, (reason) => {
+        setShadowPhase('idle');
+        setShadowError(reason === 'not-allowed' ? 'Allow microphone access in your browser and try again.' : 'No speech detected. Check your microphone and connection, then try again.');
       });
     };
     window.speechSynthesis.speak(u);
   };
 
-  const shadowScore = (() => {
-    if (!shadowTranscript) return 0;
-    const target = normalize(shadowingSentences[shadowIdx].text).split(' ');
-    const spoken = normalize(shadowTranscript).split(' ');
-    const matched = target.filter(w => spoken.includes(w)).length;
-    return Math.round((matched / target.length) * 100);
-  })();
+  const { score: shadowScore, missing, extra, outOfOrder } =
+    compareSentence(shadowingSentences[shadowIdx].text, shadowTranscript);
 
-  const handleShadowNext = (score) => {
-    setShadowScores(prev => [...prev, score ?? shadowScore]);
+  const handleShadowNext = () => {
+    if (shadowPhase === 'result') setShadowScores(prev => [...prev, shadowScore]);
     setShadowIdx(i => (i + 1) % shadowingSentences.length);
     setShadowPhase('idle');
+    setShadowError('');
     setShadowTranscript('');
   };
-
-  // Auto-next when score >= 80
-  useEffect(() => {
-    if (shadowPhase === 'result' && shadowScore >= 80) {
-      const t = setTimeout(() => handleShadowNext(shadowScore), 1500);
-      return () => clearTimeout(t);
-    }
-  }, [shadowPhase, shadowScore]); // eslint-disable-line
 
   const handleTopicClick = (topic) => {
     const isSame = selectedTopic?.id === topic.id;
@@ -200,7 +226,7 @@ TIP: [1 actionable improvement tip]`
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-500 mb-4">Listen → Repeat exactly → Get score. Score 80%+ = auto next ⚡</p>
+        <p className="text-sm text-gray-300 mb-4">Listen and repeat. The score checks words and order in the transcript, not pronunciation.</p>
 
         {/* Sentence display */}
         <div className="bg-white/5 rounded-xl p-4 mb-4 text-center">
@@ -216,9 +242,14 @@ TIP: [1 actionable improvement tip]`
 
         {shadowPhase === 'idle' && (
           <div className="text-center">
-            <button onClick={handleShadowPlay} className="flex items-center gap-2 mx-auto bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 px-6 py-3 rounded-xl font-semibold transition-all">
-              <Volume2 size={18} /> Play & Shadow
-            </button>
+            {canPlay && (
+              <button onClick={handleShadowPlay} className="flex items-center gap-2 mx-auto bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 px-6 py-3 rounded-xl font-semibold">
+                <Volume2 size={18} /> {shadowSr.supported ? 'Play & Shadow' : 'Listen'}
+              </button>
+            )}
+            {(!canPlay || !shadowSr.supported) && <p className="text-sm text-gray-300 mt-3">Voice scoring is unavailable here. Practice reading aloud.</p>}
+            {shadowError && <p role="alert" className="text-sm text-amber-200 mt-3">{shadowError}</p>}
+            {(!canPlay || !shadowSr.supported || shadowError) && <button className="mt-3 btn-secondary" onClick={handleShadowNext}>Next sentence</button>}
           </div>
         )}
 
@@ -240,31 +271,28 @@ TIP: [1 actionable improvement tip]`
               <p className="text-xs text-gray-300 italic">"{shadowTranscript}"</p>
             </div>
             <div className="flex items-center gap-3">
-              {shadowScore >= 80
+              {shadowScore === 100
                 ? <CheckCircle size={18} className="text-green-400 shrink-0" />
                 : <XCircle size={18} className="text-red-400 shrink-0" />}
               <div className="flex-1 bg-white/10 rounded-full h-2">
                 <div className={`h-2 rounded-full transition-all ${
-                  shadowScore >= 80 ? 'bg-green-400' : shadowScore >= 50 ? 'bg-yellow-400' : 'bg-red-400'
+                  shadowScore === 100 ? 'bg-green-400' : shadowScore >= 50 ? 'bg-yellow-400' : 'bg-red-400'
                 }`} style={{ width: `${shadowScore}%` }} />
               </div>
               <span className={`text-sm font-black ${
-                shadowScore >= 80 ? 'text-green-400' : shadowScore >= 50 ? 'text-yellow-400' : 'text-red-400'
+                shadowScore === 100 ? 'text-green-400' : shadowScore >= 50 ? 'text-yellow-400' : 'text-red-400'
               }`}>{shadowScore}%</span>
             </div>
-            <p className="text-xs text-center text-gray-500">
-              {shadowScore >= 80 ? '🎉 Excellent! Moving to next...' : shadowScore >= 50 ? '👍 Good try!' : '💪 Try again!'}
-            </p>
-            {shadowScore < 80 && (
-              <div className="flex gap-2 justify-center">
-                <button onClick={() => setShadowPhase('idle')} className="px-4 py-2 rounded-xl bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30 text-sm font-semibold transition-all">
-                  🔄 Try Again
-                </button>
-                <button onClick={() => handleShadowNext(shadowScore)} className="px-4 py-2 rounded-xl bg-white/10 text-gray-400 hover:bg-white/20 text-sm font-semibold transition-all">
-                  Skip →
-                </button>
-              </div>
-            )}
+            <div role="status" className="space-y-1 text-sm text-gray-200">
+              <p>{shadowScore === 100 ? 'Exact match!' : 'Compare your answer with the sentence above.'}</p>
+              {outOfOrder && <p className="text-amber-200">Check the word order.</p>}
+              {missing.length > 0 && <p>Missing words · {missing.join(', ')}</p>}
+              {extra.length > 0 && <p>Extra words · {extra.join(', ')}</p>}
+            </div>
+            <div className="flex gap-2 justify-center">
+              <button onClick={handleShadowPlay} className="btn-secondary text-sm px-4">Try again</button>
+              <button onClick={handleShadowNext} className="btn-primary text-sm px-4">Next →</button>
+            </div>
           </div>
         )}
       </div>
@@ -279,7 +307,7 @@ TIP: [1 actionable improvement tip]`
         </div>
 
         {selectedTopic && (
-          <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl px-4 py-3 mb-4 flex items-start justify-between gap-3">
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl px-4 py-3 mb-4 flex flex-col sm:flex-row items-start justify-between gap-3">
             <p className="text-sm text-blue-200">{selectedTopic.prompt}</p>
             {(!timer.running && !timer.done) && (
               <button onClick={handleSpeakNow} className="shrink-0 bg-green-500/20 text-green-400 hover:bg-green-500/30 text-xs font-bold px-3 py-1.5 rounded-lg transition-all">
@@ -498,7 +526,7 @@ TIP: [1 actionable improvement tip]`
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {pronunciationCards.map((card) => (
             <div key={card.word} className="bg-white/5 rounded-xl p-3 flex items-start gap-3">
-              <button onClick={() => speakSentence(card.word)} className="p-2 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 shrink-0 transition-all">
+              <button disabled={!canPlay} onClick={() => speakSentence(card.word)} className="p-2 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 shrink-0 transition-all">
                 <Volume2 size={14} />
               </button>
               <div>

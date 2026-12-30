@@ -33,7 +33,7 @@ export const getDictionaryEntry = async (rawWord) => {
 
   // 1. Try backend dictionary proxy
   try {
-    const res = await api.get(`/dictionary/${encodeURIComponent(word)}`);
+    const res = await api.get(`/dictionary/${encodeURIComponent(word)}`, { timeout: 5000 });
     if (res.data && res.data.word && Array.isArray(res.data.meanings)) {
       return res.data;
     }

@@ -1,3 +1,4 @@
+import { PHASES, phaseOf } from '../utils/course';
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -5,7 +6,7 @@ import Spinner from '../components/ui/Spinner';
 import ProgressBar from '../components/ui/ProgressBar';
 import BadgeCard from '../components/ui/BadgeCard';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { Flame, Zap, Target, Trophy, Calendar, TrendingUp, Star } from 'lucide-react';
+import { Flame, Zap, Target, Calendar, Star } from 'lucide-react';
 import { getLevelName, getXPProgress } from '../utils/constants';
 
 // Last 30 days streak calendar
@@ -126,13 +127,12 @@ export default function Progress() {
   // Average XP per completed day
   const avgXPPerDay = completedDays.length > 0 ? Math.round(totalXP / completedDays.length) : 0;
 
-  // Weekly chart data (6 weeks × 10 days = 60 days)
-  const weeklyData = Array.from({ length: 6 }, (_, i) => {
-    const weekDays = allProgress.filter((p) => Math.ceil(p.dayNumber / 10) === i + 1);
+  const phaseData = PHASES.map((_, i) => {
+    const phaseDays = allProgress.filter((p) => phaseOf(p.dayNumber) === i + 1);
     return {
-      week: `W${i + 1}`,
-      xp: weekDays.reduce((sum, p) => sum + p.totalXPEarned, 0),
-      days: weekDays.filter((p) => p.isCompleted).length,
+      phase: `P${i + 1}`,
+      xp: phaseDays.reduce((sum, p) => sum + p.totalXPEarned, 0),
+      days: phaseDays.filter((p) => p.isCompleted).length,
     };
   });
 
@@ -220,18 +220,18 @@ export default function Progress() {
       {/* Streak Calendar */}
       <StreakCalendar allProgress={allProgress} />
 
-      {/* Weekly XP Chart */}
+      {/* XP by phase */}
       <div className="glass-card p-3 sm:p-4">
-        <h2 className="font-bold text-white mb-4 text-sm">Weekly XP Earned</h2>
+        <h2 className="font-bold text-white mb-4 text-sm">XP by phase · 10 days each</h2>
         <ResponsiveContainer width="100%" height={180}>
-          <AreaChart data={weeklyData}>
+          <AreaChart data={phaseData}>
             <defs>
               <linearGradient id="xpGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3} />
                 <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <XAxis dataKey="week" stroke="#4B5563" tick={{ fill: '#9CA3AF', fontSize: 11 }} />
+            <XAxis dataKey="phase" stroke="#4B5563" tick={{ fill: '#9CA3AF', fontSize: 11 }} />
             <YAxis stroke="#4B5563" tick={{ fill: '#9CA3AF', fontSize: 11 }} />
             <Tooltip contentStyle={{ background: '#1F2937', border: '1px solid #374151', borderRadius: '12px', color: '#fff' }} />
             <Area type="monotone" dataKey="xp" stroke="#3B82F6" fill="url(#xpGrad)" strokeWidth={2} />
