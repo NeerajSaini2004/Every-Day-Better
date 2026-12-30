@@ -1,3 +1,4 @@
+import Report from '../components/lesson/Report';
 import { PHASES, phaseOf } from '../utils/course';
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../utils/api';
@@ -120,12 +121,12 @@ export default function Progress() {
   const xpInLevel = xp - levelStartXP;
 
   // Next milestone calculation
-  const milestones = [7, 14, 21, 30, 45, 60];
+  const milestones = [10, 20, 30, 40, 50, 60];
   const nextMilestone = milestones.find((m) => m > completedDays.length) || 60;
   const daysToMilestone = nextMilestone - completedDays.length;
 
-  // Average XP per completed day
-  const avgXPPerDay = completedDays.length > 0 ? Math.round(totalXP / completedDays.length) : 0;
+  const daysPracticed = allProgress.filter(p => p.tasks.some(t => t.completed)).length;
+  const avgXPPerDay = daysPracticed > 0 ? Math.round(totalXP / daysPracticed) : 0;
 
   const phaseData = PHASES.map((_, i) => {
     const phaseDays = allProgress.filter((p) => phaseOf(p.dayNumber) === i + 1);
@@ -169,7 +170,7 @@ export default function Progress() {
             <span className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold">Tasks Done</span>
           </div>
           <p className="text-2xl font-black text-white">{totalTasks}</p>
-          <p className="text-[10px] text-gray-500 mt-1">across {completedDays.length} days</p>
+          <p className="text-[10px] text-gray-500 mt-1">across {daysPracticed} {daysPracticed === 1 ? 'day' : 'days'}</p>
         </div>
 
         <div className="glass-card bg-gradient-to-br from-yellow-900/30 to-orange-900/10 border-yellow-500/20 p-3 sm:p-4">
@@ -181,6 +182,8 @@ export default function Progress() {
           <p className="text-[10px] text-gray-500 mt-1">{daysToMilestone > 0 ? `${daysToMilestone} days away` : '🎉 Reached!'}</p>
         </div>
       </div>
+
+      <Report progress={allProgress} />
 
       {/* Overall Progress */}
       <div className="glass-card bg-gradient-to-br from-blue-900/20 to-purple-900/20 border-blue-500/20 p-4 sm:p-6">

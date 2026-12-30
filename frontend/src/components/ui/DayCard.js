@@ -43,7 +43,7 @@ export default function DayCard({ day, progress, isUnlocked, isCompleted }) {
 
       {/* Title */}
       <div>
-        <p className="text-xs text-gray-500">Day {day.dayNumber}</p>
+        <p className="text-xs text-gray-400">Day {day.dayNumber}{day.dayNumber % 10 === 0 && <span className="block text-amber-300 font-semibold">Phase test</span>}</p>
         <h3 className={`font-bold text-xs leading-tight line-clamp-2 ${isCompleted ? 'text-green-300' : isActive ? 'text-white' : 'text-gray-600'}`}>
           {day.title}
         </h3>

@@ -89,12 +89,12 @@ export default function NextActionCard({
           <StatusIcon />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs text-gray-400 font-semibold">{status}</p>
               <h3 className="text-base sm:text-lg font-black text-white leading-tight">{title}</h3>
             </div>
-            <span className="shrink-0 text-xs font-bold text-yellow-400 bg-yellow-400/10 px-2 py-1 rounded-full">
+            <span className="text-xs font-bold text-yellow-400 bg-yellow-400/10 px-2 py-1 rounded-full">
               {subtitle}
             </span>
           </div>
@@ -106,4 +106,3 @@ export default function NextActionCard({
     </div>
   );
 }
-

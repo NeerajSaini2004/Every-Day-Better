@@ -47,7 +47,6 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadDashboardData();
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   }, [loadDashboardData]);
 
   const getProgress = (dayId) => allProgress.find((p) => p.day === dayId);
@@ -185,7 +184,7 @@ export default function Dashboard() {
             tone="orange"
             status={`Day ${nextDay.dayNumber} — Up Next`}
             title={nextDay.title}
-            subtitle={`+${nextDay.totalXP} XP`}
+            subtitle={`${user?.dailyTime || 30} min plan · ${nextDay.totalXP} XP${nextDay.dayNumber % 10 === 0 ? " · Phase test" : ""}`}
             ctaLabel={nextProgress?.completionPercentage ? 'Continue Day' : 'Start Day'}
             ctaHref={`/day/${nextDay.dayNumber}`}
             locked={false}

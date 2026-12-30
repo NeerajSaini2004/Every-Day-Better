@@ -14,6 +14,14 @@ const progressSchema = new mongoose.Schema(
     day: { type: mongoose.Schema.Types.ObjectId, ref: 'Day', required: true },
     dayNumber: { type: Number, required: true },
     tasks: [taskProgressSchema],
+    // Save only quiz results. Drafts and audio stay on the learner's device.
+    lessonCheck: {
+      type: new mongoose.Schema({
+        total: { type: Number, required: true },
+        missed: [Number],
+      }, { _id: false }),
+      default: undefined,
+    },
     completionPercentage: { type: Number, default: 0 },
     totalXPEarned: { type: Number, default: 0 },
     isCompleted: { type: Boolean, default: false },

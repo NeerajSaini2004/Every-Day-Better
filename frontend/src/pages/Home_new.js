@@ -2,7 +2,7 @@ import { PHASES, DAYS_PER_PHASE, phaseOf } from '../utils/course';
 import TrialLesson from '../components/ui/TrialLesson';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Flame, Star, ChevronDown, ChevronUp, BookOpen, Mic, PenTool, Headphones, MessageSquare, Brain, Award, Quote } from 'lucide-react';
+import { ArrowRight, Flame, Star, ChevronDown, ChevronUp, BookOpen, Mic, PenTool, Headphones, Puzzle, Brain, Award, Quote } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 
@@ -17,7 +17,7 @@ const features = [
 
 const faqs = [
   { q: 'Is this free to use?', a: 'Yes! Every Day Better is completely free. Start your 60-day challenge today.' },
-  { q: 'How much time do I need daily?', a: 'Just 30-45 minutes per day. Consistency is more important than duration.' },
+  { q: 'How much time do I need daily?', a: 'Choose a 15, 30 or 45 minute practice plan. Every tenth day includes a phase test.' },
   { q: 'I am a complete beginner. Can I use this?', a: 'Absolutely! The challenge starts from the very basics and gradually builds up.' },
   { q: 'What if I miss a day?', a: 'No worries! Your streak resets but your progress is saved. Just continue from where you left.' },
   { q: 'Will I become fluent in 60 days?', a: 'You will build a strong foundation and gain confidence to speak English in daily situations.' },
@@ -42,7 +42,7 @@ const TASK_ICONS = [
   { icon: <PenTool size={14} />, label: 'Grammar' },
   { icon: <Mic size={14} />, label: 'Speaking' },
   { icon: <Headphones size={14} />, label: 'Listening' },
-  { icon: <MessageSquare size={14} />, label: 'Conversation' },
+  { icon: <Puzzle size={14} />, label: 'Sentence builder' },
   { icon: <Brain size={14} />, label: 'Quiz' },
 ];
 
@@ -265,7 +265,7 @@ export default function Home() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
           {[
             { step: '01', icon: '📝', title: 'Sign Up Free', desc: 'Create your account in 30 seconds. No credit card needed.' },
-            { step: '02', icon: '📅', title: 'Do Daily Tasks', desc: 'Complete 6 tasks every day — speaking, reading, vocabulary & more.' },
+            { step: '02', icon: '📅', title: 'Do Daily Tasks', desc: 'Practice five words, listening, sentences, grammar and speaking. Finish with a short quiz.' },
             { step: '03', icon: '🏆', title: 'Track & Win', desc: 'Earn XP, maintain streaks, unlock badges and download your certificate.' },
           ].map((s) => (
             <div key={s.step} className="glass-card text-center relative overflow-hidden hover:border-purple-500/30 transition-all duration-300">
